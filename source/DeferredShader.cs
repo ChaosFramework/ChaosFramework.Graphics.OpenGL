@@ -317,31 +317,34 @@ namespace ChaosFramework.Graphics.OpenGl
         }
 
         public void Render()
-            => Render(false);
+            => Render(0);
 
         public void Render(Framebuffer renderTarget)
-            => Render(renderTarget, false);
+            => Render(renderTarget, 0);
 
-        public void Render(bool alphaTested)
-            => Render(resultFramebuffer, alphaTested);
+        public void Render(float alphaThreshold)
+            => Render(resultFramebuffer, alphaThreshold);
 
-        public void Render(Framebuffer renderTarget, bool alphaTest)
+        public void Render(Framebuffer renderTarget, float alphaThreshold)
         {
             Framebuffer previousBinding = graphics.stateTracker.BindFramebuffer(FramebufferTarget.Framebuffer, renderTarget);
-            RenderInternal(alphaTest);
+            RenderInternal(alphaThreshold);
             graphics.stateTracker.BindFramebuffer(FramebufferTarget.Framebuffer, previousBinding);
         }
 
-        public void RenderTested(float alphaThreshold = 0.5f)
-        {
-            shader.SetValue("alphaThreshold", alphaThreshold);
-            Render(resultFramebuffer, true);
-        }
-
-        void RenderInternal(bool alphaTest = false)
+        void RenderInternal(float alphaThreshold)
         {
             using (graphics.stateTracker.Start())
             {
+                if (alphaThreshold > 0)
+                    shader.SetValue("alphaThreshold", alphaThreshold);
+
+                if (graphics.stateTracker.GetFramebuffer(FramebufferTarget.Framebuffer) == resultFramebuffer)
+                {
+                    GL.ClearColor(0, 0, 0, alphaThreshold <= 0 ? 1 : 0);
+                    GL.Clear(ClearBufferMask.ColorBufferBit);
+                }
+
                 graphics.stateTracker.SetRenderState<GlStateTracker.DepthMask, bool>(false);
                 graphics.stateTracker.SetRenderState<GlStateTracker.Enable, Tuple<EnableCap, bool>>(
                     new Tuple<EnableCap, bool>(EnableCap.Blend, false)
@@ -390,7 +393,7 @@ namespace ChaosFramework.Graphics.OpenGl
                 foreach (DeferredShaderIntrinsicLights intrinsic in intrinsics)
                     intrinsic.SetValues(shader);
 
-                shader.BeginPass(alphaTest ? "renderTested" : "render");
+                shader.BeginPass(alphaThreshold > 0 ? "renderTested" : "render");
                 Sprite.DrawFullscreen(graphics);
                 shader.EndPass();
 

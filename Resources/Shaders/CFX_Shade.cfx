@@ -9,6 +9,9 @@ sampler2D surfaceSampler : SURFACE_MAP;
 
 vec4 shadeDefault(vec4 diffuse, vec4 specular, vec3 worldPosition, vec3 normal, vec3 direction, float diffuseMultiplier)
 {
+	if (dot(normal, normal) < 0.25)
+		discard;
+
 	float d = max(0, -dot(direction, normal) * diffuseMultiplier);
 	vec3 reflection = direction - 2.0 * dot(direction, normal) * normal;
 	vec3 eye = normalize(cameraPosition.xyz - worldPosition);

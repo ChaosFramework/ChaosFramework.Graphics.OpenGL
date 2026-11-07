@@ -11,16 +11,21 @@ void fs_sample(
 	out vec4 result : COLOR0
 ) {
 	vec2 inTex = texCoord;
-	vec3 nor_x0y0 = normalize(texture(normalSampler, inTex).rgb);
+	vec3 normal = texture(normalSampler, inTex).rgb;
+
+	if(dot(normal, normal) <= 0.5)
+	{
+		// TODO: blend at edges
+		discard;
+	}
+
+	vec3 nor_x0y0 = normalize(normal);
 	vec3 nor_xny0 = normalize(texture(normalSampler, inTex + vec2(-pixelOffset.x, 0.0)).rgb);
 	vec3 nor_xpy0 = normalize(texture(normalSampler, inTex + vec2(pixelOffset.x, 0.0)).rgb);
 	vec3 nor_x0yn = normalize(texture(normalSampler, inTex + vec2(0.0, -pixelOffset.y)).rgb);
 	vec3 nor_x0yp = normalize(texture(normalSampler, inTex + vec2(0.0, pixelOffset.y)).rgb);
 
 	vec4 positionSample = texture(positionSampler, inTex);
-	if(positionSample.a <= 0.0)
-		discard;
-
 	vec3 pos_x0y0 = positionSample.rgb;
 	vec3 pos_xny0 = texture(positionSampler, inTex + vec2(-pixelOffset.x, 0.0)).rgb;
 	vec3 pos_xpy0 = texture(positionSampler, inTex + vec2(pixelOffset.x, 0.0)).rgb;
