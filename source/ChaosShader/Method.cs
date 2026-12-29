@@ -16,7 +16,7 @@ namespace ChaosFramework.Graphics.OpenGl.ChaosShader
             : ParameterToString(parameter);
 
         static string ParameterToString(ShaderParam parameter)
-            => $"{(parameter.isOut ? (parameter.isIn ? "inout " : "out ") : "")}{parameter.type} {parameter.name}";
+            => $"{parameter.storageModifiers}{parameter.type} {parameter.name}";
 
         internal static Method Parse(ref ParseCursor i, CodeBlock.ParserState parserState)
         {
@@ -97,24 +97,42 @@ namespace ChaosFramework.Graphics.OpenGl.ChaosShader
                     paramStr[0] = paramStr[0].Trim();
                     ShaderParam param = new ShaderParam();
 
-                    if (paramStr[0].StartsWith("inout "))
-                        param.isIn = param.isOut = true;
-                    else if (paramStr[0].StartsWith("in "))
-                        param.isIn = !(param.isOut = false);
-                    else if (paramStr[0].StartsWith("out "))
-                        param.isIn = !(param.isOut = true);
+                    string[] modifiers = paramStr[0].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                    foreach(string str in modifiers[..^2])
+                    {
+                        switch(str.Trim())
+                        {
+                            case "in":
+                                if (param.isOut) throw new Exception("no");
+                                param.isIn = true;
+                                break;
 
-                    if (param.isIn || param.isOut)
-                        paramStr[0] = paramStr[0].Split(new char[] { ' ' }, 2)[1];
-                    else
+                            case "out":
+                                if (param.isIn) throw new Exception("no");
+                                param.isOut = true;
+                                break;
+
+                            case "inout":
+                                if (param.isIn || param.isOut) throw new Exception("no");
+                                param.isIn = true;
+                                param.isOut = true;
+                                break;
+
+                            case "flat":
+                                if (param.isFlat) throw new Exception("no");
+                                param.isFlat = true;
+                                break;
+
+                            default:
+                                throw new Exception("no");
+                        }
+                    }
+
+                    if (!param.isOut)
                         param.isIn = true;
 
-                    string[] type_name = paramStr[0].Trim().Split(' ');
-                    if (type_name.Length != 2)
-                        throw new SyntaxError($"'{parameter}' is not a valid parameter declaration", location);
-
-                    param.type = type_name[0].Trim();
-                    param.name = type_name[1].Trim();
+                    param.type = modifiers[^2];
+                    param.name = modifiers[^1];
                     if (paramStr.Length > 1)
                         param.semantic = paramStr[1].Trim();
 

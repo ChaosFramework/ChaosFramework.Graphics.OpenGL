@@ -40,7 +40,7 @@ namespace ChaosFramework.Graphics.OpenGl.ChaosShader
             {
                 if (failed)
                 {
-                    CompilationError e = new CompilationError($"Could not compile Pixel Shader in Pass '{tp.pass.name}'.\n{error}");
+                    CompilationError e = new CompilationError($"Could not compile Fragment Shader in Pass '{tp.pass.name}'.\n{error}");
                     e.Data.Add("Transpiled Code", string.Join("\r\n",
                                     code
                                         .Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)

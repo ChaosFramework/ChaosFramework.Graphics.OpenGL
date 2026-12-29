@@ -122,7 +122,7 @@ namespace ChaosFramework.Graphics.OpenGl.ChaosShader
                             if (version >= (int)VERSION_REQ.VS_OUT_LOCATION)
                                 outBuilder.Append($"layout(location = {vs_to_fs_paramLocation}) ");
 
-                            outBuilder.AppendLine($"out {param.type} fs_{param.semantic};");
+                            outBuilder.AppendLine($"{param.auxiliaryModifiers}{param.storageModifiers}{param.type} fs_{param.semantic};");
                             vs_to_fs_semanticLocations[param.semantic] = vs_to_fs_paramLocation++;
                             callBuilder.Append("fs_");
                         }

@@ -18,7 +18,7 @@ namespace ChaosFramework.Graphics.OpenGl.ChaosShader
             StringBuilder callBuilder = new StringBuilder();
             StringBuilder baseBuilder = new StringBuilder();
             LinkedList<Method> shaderFuncs = new LinkedList<Method>();
-            SysCol.Dictionary<string, string> inSemantics = new SysCol.Dictionary<string, string>();
+            SysCol.Dictionary<string, ShaderParam> inSemantics = new SysCol.Dictionary<string, ShaderParam>();
             SysCol.Dictionary<string, string> outSemantics = new SysCol.Dictionary<string, string>();
 
             foreach (string fragmentShaderFunc in pass.fragmentShaderFuncs)
@@ -37,12 +37,12 @@ namespace ChaosFramework.Graphics.OpenGl.ChaosShader
                 {
                     if (param.isIn)
                     {
-                        string paramType;
+                        ShaderParam paramType;
                         if (inSemantics.TryGetValue(param.semantic, out paramType))
-                            if (paramType != param.type)
+                            if (paramType.type != param.type || paramType.auxiliaryModifiers != param.auxiliaryModifiers)
                                 throw new CompilationError($"Incompatible redeclaration of in semantic {param.semantic}.");
 
-                        inSemantics[param.semantic] = param.type;
+                        inSemantics[param.semantic] = param;
                         callBuilder.Append($"fs_{param.semantic}, ");
                     }
                     else if (param.isOut && param.semantic != "gl_FragDepth")
@@ -59,7 +59,9 @@ namespace ChaosFramework.Graphics.OpenGl.ChaosShader
                             int streamOffset = int.Parse(param.semantic.Substring("COLOR".Length));
                             outBuilder.Append($"layout(location = ");
                             outBuilder.Append(streamOffset);
-                            outBuilder.Append(") out ");
+                            outBuilder.Append(") ");
+                            outBuilder.Append(param.auxiliaryModifiers);
+                            outBuilder.Append(param.storageModifiers);
                             outBuilder.Append(param.type);
                             outBuilder.Append(" ");
                             outBuilder.Append(param.semantic);
@@ -99,10 +101,10 @@ namespace ChaosFramework.Graphics.OpenGl.ChaosShader
             return ProcessDefines($"{baseBuilder}\nvoid main() {{\n{callBuilder}}}");
         }
 
-        string BuildFsInSemantics(SemanticTransition vsToFsLayoutLocations, SysCol.Dictionary<string, string> inSemantics, int version)
+        string BuildFsInSemantics(SemanticTransition vsToFsLayoutLocations, SysCol.Dictionary<string, ShaderParam> inSemantics, int version)
         {
             StringBuilder inBuilder = new StringBuilder();
-            foreach (SysCol.KeyValuePair<string, string> inSemantic in inSemantics)
+            foreach (SysCol.KeyValuePair<string, ShaderParam> inSemantic in inSemantics)
             {
                 int semanticLocation;
                 if (vsToFsLayoutLocations.TryGetValue(inSemantic.Key, out semanticLocation))
@@ -110,9 +112,9 @@ namespace ChaosFramework.Graphics.OpenGl.ChaosShader
                     if (version >= (int)VERSION_REQ.VS_OUT_LOCATION)
                         inBuilder.Append($"layout(location = {semanticLocation}) ");
 
-                    inBuilder.Append("in ");
+                    inBuilder.Append($"{inSemantic.Value.auxiliaryModifiers}in ");
                 }
-                inBuilder.AppendLine($"{inSemantic.Value} fs_{inSemantic.Key};");
+                inBuilder.AppendLine($"{inSemantic.Value.type} fs_{inSemantic.Key};");
             }
             return inBuilder.ToString().TrimEnd();
         }
