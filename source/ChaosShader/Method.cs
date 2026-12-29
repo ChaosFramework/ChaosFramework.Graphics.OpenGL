@@ -1,15 +1,18 @@
-using ChaosFramework.Collections;
-using System.Text;
-using Regex = System.Text.RegularExpressions.Regex;
 using System;
 using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+using ChaosFramework.Collections;
 
 namespace ChaosFramework.Graphics.OpenGl.ChaosShader
 {
     using CompilationErrors;
 
-    public sealed class Method : Signature
+    public sealed partial class Method : Signature
     {
+        [GeneratedRegex(@"[\s\r\n]+", RegexOptions.Compiled)]
+        private static partial Regex Whitespace();
+
         static string ParameterToStringWithSemantics(ShaderParam parameter)
             => parameter.semantic != null
             ? $"{ParameterToString(parameter)} : {parameter.semantic}"
@@ -81,7 +84,7 @@ namespace ChaosFramework.Graphics.OpenGl.ChaosShader
             if (semantic != null && semantic.Trim() != "")
                 this.semantic = semantic;
 
-            parameters = Regex.Replace(parameters, "\\s", " ");
+            parameters = Whitespace().Replace(parameters, " ");
             try
             {
                 this.body = body;
@@ -97,34 +100,48 @@ namespace ChaosFramework.Graphics.OpenGl.ChaosShader
                     paramStr[0] = paramStr[0].Trim();
                     ShaderParam param = new ShaderParam();
 
-                    string[] modifiers = paramStr[0].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                    string[] modifiers = Whitespace().Split(paramStr[0]);
                     foreach(string str in modifiers[..^2])
                     {
-                        switch(str.Trim())
+                        const string INCOMPATIBLE_STORAGE = "Incompatible storage modifier";
+                        const string ALREADY_DECLARED = "Parameter is already declared";
+                        const string INOUT_SUGGESTION = "If that is intended, use 'inout' instead.";
+
+                        switch(str)
                         {
                             case "in":
-                                if (param.isOut) throw new Exception("no");
+                                if (param.isOut)
+                                    throw new Exception($"{INCOMPATIBLE_STORAGE} 'in'. {ALREADY_DECLARED} 'out'. {INOUT_SUGGESTION}");
+
                                 param.isIn = true;
                                 break;
 
                             case "out":
-                                if (param.isIn) throw new Exception("no");
+                                if (param.isIn)
+                                    throw new Exception($"{INCOMPATIBLE_STORAGE} 'out'. {ALREADY_DECLARED} 'in'. {INOUT_SUGGESTION}");
+
                                 param.isOut = true;
                                 break;
 
                             case "inout":
-                                if (param.isIn || param.isOut) throw new Exception("no");
+                                if (param.isIn)
+                                    throw new Exception($"{INCOMPATIBLE_STORAGE} 'inout'. {ALREADY_DECLARED} 'in'.");
+                                else if (param.isOut)
+                                    throw new Exception($"{INCOMPATIBLE_STORAGE} 'inout'. {ALREADY_DECLARED} 'out'.");
+
                                 param.isIn = true;
                                 param.isOut = true;
                                 break;
 
                             case "flat":
-                                if (param.isFlat) throw new Exception("no");
+                                if (param.isFlat)
+                                    throw new Exception("Duplicate auxiliary modifier 'flat'.");
+
                                 param.isFlat = true;
                                 break;
 
                             default:
-                                throw new Exception("no");
+                                throw new Exception($"Unrecognized parameter modifier '{str}'.");
                         }
                     }
 
@@ -158,7 +175,7 @@ namespace ChaosFramework.Graphics.OpenGl.ChaosShader
 
             str.Append($"{type} {name}(");
             str.Append(string.Join(", ", parameters.Select(parameterToString)));
-            str.Append(")");
+            str.Append(')');
             if (semantic != null && addSemantics)
                 str.Append(" : " + semantic);
         }
@@ -208,7 +225,7 @@ namespace ChaosFramework.Graphics.OpenGl.ChaosShader
 
             string invokeString = name;
             foreach (Method indirect in allMethods)
-                if (System.Text.RegularExpressions.Regex.IsMatch(body, $"{PREFIX}{indirect.name}{SUFFIX}"))
+                if (Regex.IsMatch(body, $"{PREFIX}{indirect.name}{SUFFIX}"))
                 {
                     indirect.WriteReferenceTree(allMethods, builder);
                     allMethods.RemoveCurrent();
