@@ -29,19 +29,42 @@ namespace ChaosFramework.Graphics.OpenGl
 
             if (textures != null)
             {
-                DrawBuffersEnum[] attachments = new DrawBuffersEnum[textures.Length];
-                for (int i = 0; i < textures.Length; i++)
+                int numAttachments = 0;
+                foreach(Texture t in textures)
+                    numAttachments += t is TextureArray tt ? tt.numLevels : 1;
+
+                DrawBuffersEnum[] attachments = new DrawBuffersEnum[numAttachments];
+
+                int attachment = 0;
+                foreach(Texture tex in textures)
                 {
-                    GL.FramebufferTexture(
-                        FramebufferTarget.Framebuffer,
-                        FramebufferAttachment.ColorAttachment0 + i,
-                        textures[i].textureIndex,
-                        0
-                        );
                     Graphics.ThrowErrors();
-                    attachments[i] = DrawBuffersEnum.ColorAttachment0 + i;
+
+                    if (tex is TextureArray array)
+                        for (int i = 0; i < array.numLevels; ++i)
+                        {
+                            GL.FramebufferTextureLayer(
+                                FramebufferTarget.Framebuffer,
+                                FramebufferAttachment.ColorAttachment0 + attachment,
+                                tex.textureIndex,
+                                0,
+                                i
+                                );
+                            attachments[attachment] = DrawBuffersEnum.ColorAttachment0 + attachment++;
+                        }
+                    else
+                    {
+                        GL.FramebufferTexture(
+                            FramebufferTarget.Framebuffer,
+                            FramebufferAttachment.ColorAttachment0 + attachment,
+                            tex.textureIndex,
+                            0
+                            );
+                        attachments[attachment] = DrawBuffersEnum.ColorAttachment0 + attachment++;
+                    }
                 }
-                GL.DrawBuffers(attachments.Length, attachments);
+
+                GL.DrawBuffers(numAttachments, attachments);
                 Graphics.ThrowErrors();
             }
         }
